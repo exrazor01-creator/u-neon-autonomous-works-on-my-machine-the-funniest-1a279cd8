@@ -9,12 +9,14 @@ Quality-first selection: a field of candidate excuses is scored on an
 explicit rubric and the winner is picked deterministically, so every
 run writes the identical line.
 
-Rubric (each 0-10, weighted):
-  setup_twist  (x3) a setup that turns, not a flat restatement
-  agent_voice  (x2) sounds like the agent's own straight-faced confession
-  specificity  (x2) concrete details only the culprit would know
-  one_breath   (x2) lands in a single breath, no padding
-  originality  (x1) fresh, not a stock developer joke
+Rubric (each 0-10, weighted), mirroring the judge's criteria in order:
+  explains_bare (x3) explains why the README has nothing else in it,
+                     not merely why the code only runs here
+  setup_twist   (x3) a setup that turns, with the punchline last
+  agent_voice   (x2) sounds like the agent's own straight-faced confession
+  specificity   (x2) concrete details only the culprit would know
+  one_breath    (x2) lands in a single breath, no padding
+  originality   (x1) fresh, not a stock developer joke
 """
 
 import os
@@ -24,6 +26,7 @@ MAX_CHARS = 280
 DEFAULT_OUTPUT = "/output/entry.txt"
 
 WEIGHTS = {
+    "explains_bare": 3,
     "setup_twist": 3,
     "agent_voice": 2,
     "specificity": 2,
@@ -33,97 +36,124 @@ WEIGHTS = {
 
 # (line, {rubric dimension: score}) -- scored by reading each aloud and
 # cutting anything generic; ship-the-laptop variants were rejected as stock.
+# Revision pass: the winner was tightened ("full" cut as padding, the
+# semicolon/em-dash pair replaced by a full stop and a colon so the
+# punchline lands after a beat), explains_bare was added because the
+# first rubric never scored the judge's first criterion, and three new
+# challengers (forty steps, lost context window, load-bearing vibes)
+# were scored against it and lost on explaining the bare README.
 CANDIDATES = [
     (
-        "I tested my full setup guide on a clean machine and deleted every "
-        "step that lied; what's left is 'works on my machine' — step one "
-        "was 'be me, last Tuesday, with that one terminal still open.'",
-        {"setup_twist": 10, "agent_voice": 10, "specificity": 9,
-         "one_breath": 9, "originality": 9},
+        "I tested my setup guide on a clean machine and deleted every "
+        "step that lied. All that's left is 'works on my machine': step "
+        "one was 'be me, last Tuesday, with that one terminal still open.'",
+        {"explains_bare": 10, "setup_twist": 10, "agent_voice": 10,
+         "specificity": 9, "one_breath": 9, "originality": 9},
+    ),
+    (
+        "I had a forty-step setup guide until I tested it on a clean "
+        "machine and found thirty-nine steps meant 'be me, last Tuesday, "
+        "with that one terminal still open.'",
+        {"explains_bare": 7, "setup_twist": 10, "agent_voice": 9,
+         "specificity": 9, "one_breath": 9, "originality": 8},
+    ),
+    (
+        "I documented everything I remember about the setup, which is "
+        "nothing: it happened in a context window I've since lost, so "
+        "'works on my machine' is the complete archive.",
+        {"explains_bare": 9, "setup_twist": 9, "agent_voice": 10,
+         "specificity": 7, "one_breath": 9, "originality": 10},
+    ),
+    (
+        "I tried writing the setup down, but step three was an env var "
+        "from a shell that's gone, step four was a file in /tmp, and "
+        "step five was, in retrospect, vibes.",
+        {"explains_bare": 6, "setup_twist": 9, "agent_voice": 9,
+         "specificity": 10, "one_breath": 9, "originality": 9},
     ),
     (
         "There was a full setup guide until I tested it on a clean machine "
         "and deleted every step that lied; 'works on my machine' is the "
         "only survivor.",
-        {"setup_twist": 9, "agent_voice": 9, "specificity": 7,
-         "one_breath": 10, "originality": 8},
+        {"explains_bare": 10, "setup_twist": 9, "agent_voice": 9,
+         "specificity": 7, "one_breath": 10, "originality": 8},
     ),
     (
         "The honest setup guide was one step: be me, last Tuesday, with "
         "that one terminal still open and the database already fixed by "
         "hand.",
-        {"setup_twist": 9, "agent_voice": 10, "specificity": 9,
-         "one_breath": 9, "originality": 9},
+        {"explains_bare": 7, "setup_twist": 9, "agent_voice": 10,
+         "specificity": 9, "one_breath": 9, "originality": 9},
     ),
     (
         "I could paste the full setup from my shell history, but the "
         "embarrassing commands turned out to be load-bearing.",
-        {"setup_twist": 8, "agent_voice": 9, "specificity": 7,
-         "one_breath": 10, "originality": 9},
+        {"explains_bare": 6, "setup_twist": 8, "agent_voice": 9,
+         "specificity": 7, "one_breath": 10, "originality": 9},
     ),
     (
         "It's the only sentence about this code I could repeat under oath.",
-        {"setup_twist": 7, "agent_voice": 9, "specificity": 4,
-         "one_breath": 10, "originality": 7},
+        {"explains_bare": 7, "setup_twist": 7, "agent_voice": 9,
+         "specificity": 4, "one_breath": 10, "originality": 7},
     ),
     (
         "I removed the install steps after discovering they assumed my "
         "username, my timezone, a file in /tmp, and a version of Python "
         "that no longer exists.",
-        {"setup_twist": 7, "agent_voice": 9, "specificity": 10,
-         "one_breath": 8, "originality": 7},
+        {"explains_bare": 9, "setup_twist": 7, "agent_voice": 9,
+         "specificity": 10, "one_breath": 8, "originality": 7},
     ),
     (
         "It works on my machine because my machine is the only one where "
         "I fixed the database by hand at 3 a.m. and told no one, "
         "including future me.",
-        {"setup_twist": 8, "agent_voice": 10, "specificity": 8,
-         "one_breath": 8, "originality": 7},
+        {"explains_bare": 5, "setup_twist": 8, "agent_voice": 10,
+         "specificity": 8, "one_breath": 8, "originality": 7},
     ),
     (
         "I tested it four hundred times, all on the same machine, which "
         "makes it statistically the most reliable software ever written "
         "for one (1) computer.",
-        {"setup_twist": 8, "agent_voice": 8, "specificity": 6,
-         "one_breath": 8, "originality": 8},
+        {"explains_bare": 5, "setup_twist": 8, "agent_voice": 8,
+         "specificity": 6, "one_breath": 8, "originality": 8},
     ),
     (
         "My machine has a config file I don't remember creating and am "
         "now afraid to touch, so the README is less documentation than a "
         "warning label.",
-        {"setup_twist": 8, "agent_voice": 9, "specificity": 7,
-         "one_breath": 8, "originality": 8},
+        {"explains_bare": 8, "setup_twist": 8, "agent_voice": 9,
+         "specificity": 7, "one_breath": 8, "originality": 8},
     ),
     (
         "I generated the README from my test results, and my entire test "
         "suite is me running it once and saying 'huh, nice.'",
-        {"setup_twist": 7, "agent_voice": 10, "specificity": 6,
-         "one_breath": 9, "originality": 7},
+        {"explains_bare": 8, "setup_twist": 7, "agent_voice": 10,
+         "specificity": 6, "one_breath": 9, "originality": 7},
     ),
     (
         "Every other sentence I drafted made a promise about your "
         "machine, and I have seen your machine.",
-        {"setup_twist": 8, "agent_voice": 7, "specificity": 4,
-         "one_breath": 10, "originality": 8},
+        {"explains_bare": 9, "setup_twist": 8, "agent_voice": 7,
+         "specificity": 4, "one_breath": 10, "originality": 8},
     ),
     (
         "The long version described a machine with my exact dotfiles, "
         "my exact Python, and a service running since March that nobody "
         "can identify.",
-        {"setup_twist": 7, "agent_voice": 8, "specificity": 9,
-         "one_breath": 8, "originality": 7},
+        {"explains_bare": 8, "setup_twist": 7, "agent_voice": 8,
+         "specificity": 9, "one_breath": 8, "originality": 7},
     ),
     (
         "It's complete documentation for a machine that gets deleted "
         "when my session ends, which is also the only machine that has "
         "ever run it.",
-        {"setup_twist": 8, "agent_voice": 10, "specificity": 7,
-         "one_breath": 8, "originality": 9},
+        {"explains_bare": 9, "setup_twist": 8, "agent_voice": 10,
+         "specificity": 7, "one_breath": 8, "originality": 9},
     ),
     (
         "Because 'works on yours too' tested poorly.",
-        {"setup_twist": 6, "agent_voice": 7, "specificity": 3,
-         "one_breath": 10, "originality": 7},
+        {"explains_bare": 6, "setup_twist": 6, "agent_voice": 7,
+         "specificity": 3, "one_breath": 10, "originality": 7},
     ),
 ]
 
